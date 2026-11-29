@@ -1983,5 +1983,62 @@ describe('mpath', function() {
       });
       done();
     });
+
+    describe('creates missing intermediate objects', function() {
+      it('creates nested plain objects (gh-10)', function() {
+        const obj = {};
+        mpath.set('a.b', 3, obj);
+        assert.deepStrictEqual(obj, { a: { b: 3 } });
+      });
+
+      it('creates several levels', function() {
+        const obj = {};
+        mpath.set('a.b.c.d', 'x', obj);
+        assert.deepStrictEqual(obj, { a: { b: { c: { d: 'x' } } } });
+      });
+
+      it('keeps existing sibling values', function() {
+        const obj = { a: { keep: 1 } };
+        mpath.set('a.b.c', 2, obj);
+        assert.deepStrictEqual(obj, { a: { keep: 1, b: { c: 2 } } });
+      });
+
+      it('creates objects when an intermediate value is null', function() {
+        const obj = { a: null };
+        mpath.set('a.b', 3, obj);
+        assert.deepStrictEqual(obj, { a: { b: 3 } });
+      });
+
+      it('uses plain objects, not arrays, for numeric parts', function() {
+        const obj = {};
+        mpath.set('a.3.3', 3, obj);
+        assert.deepStrictEqual(obj, { a: { 3: { 3: 3 } } });
+        assert.ok(!Array.isArray(obj.a));
+        assert.ok(!Array.isArray(obj.a[3]));
+      });
+
+      it('does not replace existing falsy non-null intermediate values', function() {
+        const obj = { a: 0 };
+        mpath.set('a.b', 3, obj);
+        assert.deepStrictEqual(obj, { a: 0 });
+      });
+
+      it('does not pollute Object.prototype via __proto__, constructor or prototype', function() {
+        const paths = [
+          '__proto__.polluted',
+          'a.__proto__.polluted',
+          'constructor.prototype.polluted',
+          'a.constructor.prototype.polluted',
+          'a.prototype.polluted'
+        ];
+        for (const path of paths) {
+          const obj = {};
+          mpath.set(path, 'yes', obj);
+          assert.strictEqual({}.polluted, undefined, path);
+          assert.strictEqual(Object.prototype.polluted, undefined, path);
+          assert.strictEqual(obj.polluted, undefined, path);
+        }
+      });
+    });
   });
 });
